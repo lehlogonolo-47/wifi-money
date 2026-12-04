@@ -13,14 +13,11 @@ const updateBrandColorsInThemes = () => {
         process.exit(1);
     }
 
-    // Read the current themes file
     let themesContent = fs.readFileSync(themesPath, 'utf8');
     const originalContent = themesContent;
 
-    // Extract colors and typography from brand config
     const { colors, typography } = brandConfig;
 
-    // Generate brand color variables from config
     const brandColorLines = [
         '    /* Brand colors - dynamically generated from brand.config.json */',
         `    --brand-white: ${colors.white};`,
@@ -39,7 +36,6 @@ const updateBrandColorsInThemes = () => {
         `    --brand-neutral: ${colors.neutral};`,
     ];
 
-    // Generate typography variables if available
     if (typography && typography.font_family) {
         brandColorLines.push('');
         brandColorLines.push('    /* Brand typography - dynamically generated from brand.config.json */');
@@ -48,50 +44,39 @@ const updateBrandColorsInThemes = () => {
         brandColorLines.push(`    --brand-font-monospace: ${typography.font_family.monospace};`);
     }
 
-    // Closing marker so subsequent runs replace this block deterministically
-    // (the replacement logic below keys off this exact marker) rather than
-    // appending a stale duplicate block.
     brandColorLines.push('    /* [/AI] */');
 
-    // Find and replace the brand colors section
     let insertionPoint = -1;
     let endPoint = -1;
 
-    // Look for existing brand colors section (with or without AI markers)
     const brandCommentStart = themesContent.indexOf(
         '/* Brand colors - dynamically generated from brand.config.json */'
     );
     const legacyBrandStart = themesContent.indexOf('    // Brand primary colors');
 
     if (brandCommentStart !== -1) {
-        // Found modern brand section with comment
         insertionPoint = themesContent.lastIndexOf('\n', brandCommentStart) + 1;
 
-        // Look for end marker - either AI closing tag or next major section
         const aiEndMarker = themesContent.indexOf('/* [/AI] */', brandCommentStart);
         if (aiEndMarker !== -1) {
             endPoint = themesContent.indexOf('\n', aiEndMarker) + 1;
         } else {
-            // Find end by looking for next CSS section or end of root block
             const nextSection = themesContent.indexOf('\n    // App Cards', brandCommentStart);
-            const nextComment = themesContent.indexOf('\n    /*', brandCommentStart + 100); // Skip current comment
+            const nextComment = themesContent.indexOf('\n    /*', brandCommentStart + 100);
             const nextThemeClass = themesContent.indexOf('\n    .theme--', brandCommentStart);
 
             endPoint = Math.min(...[nextSection, nextComment, nextThemeClass].filter(pos => pos > -1));
             if (endPoint === Infinity) {
-                // Fallback - find next blank lines
                 endPoint = themesContent.indexOf('\n\n    ', brandCommentStart + 100);
             }
         }
     } else if (legacyBrandStart !== -1) {
-        // Found legacy brand section
         insertionPoint = legacyBrandStart;
         endPoint = themesContent.indexOf('\n    // App Cards', legacyBrandStart);
         if (endPoint === -1) {
             endPoint = themesContent.indexOf('\n    .theme--', legacyBrandStart);
         }
     } else {
-        // No existing brand section - insert after text align
         const textAlignEnd = themesContent.indexOf('    --text-align-center: center;');
         if (textAlignEnd !== -1) {
             insertionPoint = themesContent.indexOf('\n', textAlignEnd) + 1;
@@ -104,20 +89,14 @@ const updateBrandColorsInThemes = () => {
         process.exit(1);
     }
 
-    // Replace or insert the brand colors section
     const beforeSection = themesContent.substring(0, insertionPoint);
     const afterSection =
         endPoint > insertionPoint ? themesContent.substring(endPoint) : themesContent.substring(insertionPoint);
 
-    // Collapse any trailing blank lines before the block so repeated runs (this now
-    // runs on every `prebuild`) stay idempotent — the brand block is always preceded
-    // by exactly one blank line rather than accumulating more on each invocation.
     themesContent = beforeSection.replace(/\n+$/, '\n') + '\n' + brandColorLines.join('\n') + '\n' + afterSection;
 
-    // Write the updated file
     fs.writeFileSync(themesPath, themesContent, 'utf8');
 
-    // Check if changes were made
     const hasChanges = originalContent !== themesContent;
 
     if (hasChanges) {
@@ -147,7 +126,6 @@ const updateBrandColorsInThemes = () => {
     return hasChanges;
 };
 
-// Validation function
 const validateBrandConfig = () => {
     const issues = [];
 
@@ -155,16 +133,8 @@ const validateBrandConfig = () => {
         issues.push('Missing colors configuration in brand.config.json');
     } else {
         const requiredColors = [
-            'primary',
-            'secondary',
-            'tertiary',
-            'success',
-            'danger',
-            'warning',
-            'info',
-            'neutral',
-            'white',
-            'black',
+            'primary', 'secondary', 'tertiary', 'success', 'danger', 'warning',
+            'info', 'neutral', 'white', 'black',
         ];
         requiredColors.forEach(color => {
             if (!brandConfig.colors[color]) {
@@ -173,7 +143,6 @@ const validateBrandConfig = () => {
         });
     }
 
-    // Optional typography validation (warnings only)
     if (brandConfig.typography) {
         if (!brandConfig.typography.font_family) {
             console.warn('⚠️  Typography configuration found but font_family is missing');
@@ -197,7 +166,6 @@ const validateBrandConfig = () => {
     return true;
 };
 
-// Add script to package.json if it doesn't exist
 const addPackageScript = () => {
     const packageJsonPath = path.join(__dirname, '../package.json');
 
@@ -219,7 +187,6 @@ const addPackageScript = () => {
     }
 };
 
-// Main execution
 if (require.main === module) {
     console.log('🎨 Updating brand colors in _themes.scss...\n');
 
